@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star maker</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --fg:#1b1b1f; --mut:#6b6b76; --card:#f3f3f6; --acc:#5b4bdb; --bad:#c62828; --ok:#2e7d32; --tip:#1b1b1f; --tipfg:#fff; --line:#cfcfd8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16161a; --fg:#ececf1; --mut:#9a9aa6; --card:#222228; --acc:#9d8cff; --bad:#ff6b6b; --ok:#6fcf7f; --tip:#ececf1; --tipfg:#16161a; --line:#3a3a44; } }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; margin:0; }
+  .split { display:grid; grid-template-columns:1fr 1fr; min-height:100vh; }
+  .pane { padding:2rem 1.5rem 3rem; min-width:0; }
+  .pane + .pane { border-left:2px solid var(--line); }
+  .inner { max-width:460px; margin:0 auto; }
+  @media (max-width:900px) { .split { grid-template-columns:1fr; } .pane + .pane { border-left:0; border-top:2px solid var(--line); } }
+  h1 { font-size:1.25rem; margin:0 0 1.2rem; }
+  h2 { font-size:.75rem; letter-spacing:.07em; text-transform:uppercase; color:var(--mut); margin:1.6rem 0 .6rem; }
+  .field { margin-bottom:.8rem; }
+  .lab { display:flex; align-items:center; gap:.4rem; font-weight:600; font-size:.9rem; }
+  .q { width:1.15rem; height:1.15rem; padding:0; margin:0; border-radius:50%; border:1px solid var(--mut); background:none; color:var(--mut); font:700 .7rem/1 system-ui, sans-serif; cursor:pointer; }
+  .q:hover, .q.on { border-color:var(--acc); color:var(--acc); }
+  input[type=text], input[type=number], select, textarea { width:100%; box-sizing:border-box; padding:.5rem .65rem; font:inherit; background:var(--card); color:var(--fg); border:1px solid transparent; border-radius:8px; margin-top:.3rem; }
+  textarea { font:13px/1.4 ui-monospace, Consolas, monospace; resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--acc); }
+  input[type=color] { flex:1; height:2.3rem; padding:0; border:0; background:none; cursor:pointer; }
+  .row { display:flex; gap:.6rem; align-items:center; margin-top:.3rem; }
+  .row input[type=number] { width:5.5rem; margin:0; }
+  .check { display:flex; align-items:center; gap:.5rem; }
+  .check input { width:auto; margin:0; }
+  .status { font-size:.85rem; margin-top:.3rem; min-height:1.2em; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  #out, #lout { margin-top:0; font:13px/1.5 ui-monospace, Consolas, monospace; word-break:break-all; }
+  pre { background:var(--card); padding:.8rem; border-radius:8px; overflow-x:auto; margin:0; font:13px/1.5 ui-monospace, Consolas, monospace; white-space:pre-wrap; word-break:break-all; }
+  button.main { margin-top:.6rem; padding:.5rem 1rem; font:inherit; background:var(--acc); color:#fff; border:0; border-radius:8px; cursor:pointer; }
+  .hidden { display:none; }
+  .combo { position:relative; display:flow-root; }
+  .list { position:absolute; left:0; right:0; bottom:100%; margin-bottom:.2rem; max-height:14rem; overflow-y:auto; background:var(--bg); border:1px solid var(--mut); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.25); z-index:20; }
+  .list.below { bottom:auto; top:100%; margin:.2rem 0 0; }
+  .it { display:flex; justify-content:space-between; gap:.8rem; padding:.35rem .65rem; cursor:pointer; }
+  .it small { color:var(--mut); white-space:nowrap; }
+  .it.act { background:var(--card); }
+  .it.none { cursor:default; color:var(--mut); font-size:.85rem; }
+  input[type=file] { margin-top:.3rem; font:inherit; max-width:100%; }
+  #tip { position:absolute; z-index:10; max-width:280px; background:var(--tip); color:var(--tipfg); padding:.55rem .7rem; border-radius:8px; font-size:.82rem; line-height:1.4; box-shadow:0 4px 16px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<main class="split">
+<section class="pane" id="starPane"><div class="inner">
+<h1>Star maker</h1>
+
+<div class="field">
+  <div class="lab"><span>Type</span><button class="q" data-tip="Star: a four-point star. Textured star: a star using a picture from the sprite sheet (advanced). Label only: just a floating name, no star drawn.">?</button></div>
+  <select id="kind">
+    <option value="customStar">Star</option>
+    <option value="customTexturedStar">Textured star</option>
+    <option value="customLabel">Label only</option>
+  </select>
+</div>
+
+<h2>Where</h2>
+<div class="field">
+  <div class="lab"><span>Paste F3 + C</span><button class="q" data-tip="Look straight at the spot where the star should go, press F3 + C in game, then paste it here. The two fields below fill in on their own.">?</button></div>
+  <textarea id="f3" rows="2" placeholder="/execute in minecraft:overworld run tp @s ..."></textarea>
+  <div class="status" id="f3status"></div>
+</div>
+<div class="field">
+  <div class="lab"><span>Compass direction</span><button class="q" data-tip="Degrees around the horizon: 0 is north, 90 is east, 180 is south, 270 is west. Filled in by the F3 + C box, or type your own.">?</button></div>
+  <input id="az" type="number" step="any" value="0">
+</div>
+<div class="field">
+  <div class="lab"><span>Height in the sky</span><button class="q" data-tip="Degrees above the horizon: 0 is on the horizon, 90 is straight up, below 0 is under the horizon.">?</button></div>
+  <input id="el" type="number" step="any" value="45">
+</div>
+
+<h2>Look</h2>
+<div class="field">
+  <div class="lab"><span>Size</span><button class="q" data-tip="3 is small, 5 is the average procedural star, 16 is the size of the polaris. For textured stars it is a radius rather than a diameter. For labels it affects how close you need to zoom before the name shows.">?</button></div>
+  <input id="size" type="number" step="any" value="5">
+</div>
+<div class="field opt-star opt-tex">
+  <div class="lab"><span>Rotation</span><button class="q" data-tip="Degrees the star is turned. A star looks the same every 90 degrees, so 0 to 90 is all you need.">?</button></div>
+  <input id="angle" type="number" step="any" value="0">
+</div>
+<div class="field">
+  <div class="lab"><span>Color</span><button class="q" data-tip="Pick a color, then a brightness next to it. 1 is normal, above 1 glows brighter. For the label color just the hue of the color is used.">?</button></div>
+  <div class="row"><input id="color" type="color" value="#ffffff"><input id="bright" type="number" step="any" value="1" title="Brightness"></div>
+</div>
+<div class="field opt-star opt-tex">
+  <div class="lab check"><input id="multiply" type="checkbox"><span>Flat color</span><button class="q" data-tip="Off: the star has a white core that takes on the color toward the edges. On: the whole star is just the color, with no white core.">?</button></div>
+</div>
+<div class="field opt-tex">
+  <div class="lab"><span>Sprite</span><button class="q" data-tip="The name of a picture from the sprite sheet, such as SPRITE_STAR, SPRITE_HEART or SPRITE_3. The names are listed in star_sprites.glsl.">?</button></div>
+  <input id="sprite" type="text" value="SPRITE_STAR">
+</div>
+
+<h2>Name</h2>
+<div class="field">
+  <div class="lab"><span>Name</span><button class="q" data-tip="Shown next to the star while you look at it. Up to 32 characters. Leave empty for no name.">?</button></div>
+  <input id="name" type="text" placeholder="NONE" autocomplete="off">
+  <div class="status bad" id="namewarn"></div>
+</div>
+<div class="field">
+  <div class="lab"><span>How easily the name shows</span><button class="q" data-tip=" 1 is the normal setting. Higher, like 2, makes the name show up without having to zoom in as much, or aim at the star as accurately. Lower, like 0.5, makes you aim more precisely at the star, and zoom in more. (This parameter is also affected by star Size)">?</button></div>
+  <input id="tol" type="number" step="any" value="1">
+</div>
+<div class="field">
+  <div class="lab"><span>Text size (optional)</span><button class="q" data-tip="Works like GUI scale, controls how many pixels a pixel of the text takes up on your screen. Leave empty for the default.">?</button></div>
+  <input id="scale" type="number" step="1" min="1" placeholder="2">
+</div>
+<div class="field">
+  <div class="lab"><span>Note (optional)</span><button class="q" data-tip="A comment added to the end of the line, to remember what it is. Uses the name if left empty.">?</button></div>
+  <input id="comment" type="text" autocomplete="off">
+</div>
+
+<h2 style="display:flex;align-items:center;gap:.4rem"><span>Result</span><button class="q" data-tip="This is the finished line. You can also edit it directly, or paste a line from custom.glsl here and the fields above fill in to match. (custom code unsupported)">?</button></h2>
+<textarea id="out" rows="3" spellcheck="false"></textarea>
+<div class="status" id="linestatus"></div>
+<button class="main" id="copy">Copy</button>
+
+<h2>Point me at it</h2>
+<div class="lab"><span>Teleport command</span><button class="q" data-tip="Run this command to turn you to face this star.">?</button></div>
+<pre id="tp" style="margin-top:.3rem"></pre>
+<button class="main" id="copytp">Copy</button>
+
+</div></section>
+
+<section class="pane" id="linePane"><div class="inner">
+<h1>Line maker</h1>
+
+<div class="field">
+  <div class="lab"><span>Load your custom.glsl</span><button class="q" data-tip="Pick your copy of custom.glsl. Every customStar, customTexturedStar and customLabel line in it is read, so you can pick stars by name below. The file is only read in your browser, nothing is uploaded or changed.">?</button></div>
+  <input id="glslfile" type="file" accept=".glsl,.txt,text/plain">
+  <div class="status" id="filestatus"></div>
+</div>
+
+<h2>Points</h2>
+<div class="field">
+  <div class="lab"><span>From</span><button class="q" data-tip="Start typing a star name and matching stars pop up above, then click one (or use the arrow keys and Enter). Or type a position yourself as (compass direction, height), like (120, 45).">?</button></div>
+  <div class="combo"><input id="lfrom" type="text" autocomplete="off" placeholder="Star name, or (az, el)"><div class="list hidden" id="lfromlist"></div></div>
+  <div class="status" id="lfromst"></div>
+</div>
+<div class="field">
+  <div class="lab"><span>To</span><button class="q" data-tip="The other end of the line. Works the same way: a star name from the list, or a position like (120, 45).">?</button></div>
+  <div class="combo"><input id="lto" type="text" autocomplete="off" placeholder="Star name, or (az, el)"><div class="list hidden" id="ltolist"></div></div>
+  <div class="status" id="ltost"></div>
+</div>
+
+<h2>Look</h2>
+<div class="field">
+  <div class="lab"><span>Thickness</span><button class="q" data-tip="Width of the line. About 0.1 is thin, 0.2 is a clear line.">?</button></div>
+  <input id="lthick" type="number" step="any" value="0.2">
+</div>
+<div class="field">
+  <div class="lab"><span>Color</span><button class="q" data-tip="Pick a color, then a brightness next to it. 1 is full strength. Lines are usually dim: white at 0.2 gives a soft grey line. A grey line is written as vec3(0.2).">?</button></div>
+  <div class="row"><input id="lcolor" type="color" value="#ffffff"><input id="lbright" type="number" step="any" value="0.2" title="Brightness"></div>
+</div>
+<div class="field">
+  <div class="lab"><span>Note (optional)</span><button class="q" data-tip="A comment added to the end of the line, to remember what it is. Uses the two names if left empty.">?</button></div>
+  <input id="lcomment" type="text" autocomplete="off">
+</div>
+
+<h2 style="display:flex;align-items:center;gap:.4rem"><span>Result</span><button class="q" data-tip="This is the finished line: paste it into your custom.glsl, in the links part. You can also edit it directly: paste a customLink line here and the fields above fill in to match.">?</button></h2>
+<textarea id="lout" rows="3" spellcheck="false"></textarea>
+<div class="status" id="llinestatus"></div>
+<button class="main" id="lcopy">Copy</button>
+</div></section>
+</main>
+
+<div id="tip" class="hidden"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------- font character names (same as star_font.glsl) ----------
+const punct = {32:'sp',33:'excl',34:'quote',35:'hash',36:'dollar',37:'pct',38:'amp',39:'apos',40:'lparen',41:'rparen',
+  42:'star',43:'plus',44:'comma',45:'dash',46:'dot',47:'slash',58:'colon',59:'semi',60:'lt',61:'eq',62:'gt',63:'q_mark',
+  64:'at',91:'lbrack',92:'bslash',93:'rbrack',94:'caret',95:'under',96:'tick',123:'lbrace',124:'pipe',125:'rbrace',126:'tilde'};
+
+function buildName(text) {
+  const chars = [], bad = [];
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    if (c < 32 || c > 126) { bad.push(ch); continue; }
+    chars.push('_' + (punct[c] || ch));
+  }
+  const use = chars.slice(0, 32);
+  let code;
+  if (!use.length) code = 'NAME_NONE';
+  else if (use.length <= 16) code = 'txt(' + use.join(',') + ')';
+  else code = 'txt2(txt(' + use.slice(0, 16).join(',') + '), txt(' + use.slice(16).join(',') + '))';
+  const warn = [];
+  if (chars.length > 32) warn.push('Only the first 32 characters are used.');
+  if (bad.length) warn.push('Skipped characters the font does not have: ' + [...new Set(bad)].join(' '));
+  return { code, warn: warn.join(' ') };
+}
+
+// ---------- helpers ----------
+function fmt(n, d = 3) {
+  if (!isFinite(n)) return '0';
+  const s = (+n.toFixed(d)).toString();
+  return s === '-0' ? '0' : s;
+}
+function num(id, fallback = 0) {
+  const v = parseFloat($(id).value);
+  return isFinite(v) ? v : fallback;
+}
+let exactColor = null;   // set when a pasted line's color is loaded, so unchanged colors come back out exactly as they went in
+function colorExpr() {
+  if (exactColor) {
+    const mm = num('bright', 1) / exactColor.k;
+    const v = `vec3(${exactColor.comps.map(c => fmt(c)).join(', ')})`;
+    return Math.abs(mm - 1) < 1e-9 ? v : `${v}*${fmt(mm)}`;
+  }
+  const hex = $('color').value;
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const m = num('bright', 1);
+  const v = `vec3(${fmt(r)}, ${fmt(g)}, ${fmt(b)})`;
+  return m === 1 ? v : `${v}*${fmt(m)}`;
+}
+
+// ---------- F3 + C ----------
+function convertF3() {
+  const st = $('f3status'), text = $('f3').value.trim();
+  if (!text) { st.textContent = ''; return; }
+  const nums = (text.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) || []).map(Number);
+  if (nums.length < 2) { st.textContent = 'Could not read that. Paste the whole F3 + C text.'; st.className = 'status bad'; return; }
+  const [yaw, pitch] = nums.slice(-2);
+  const az = ((yaw + 180) % 360 + 360) % 360;
+  const el = Math.max(-90, Math.min(90, -pitch));
+  $('az').value = fmt(az, 2);
+  $('el').value = fmt(el, 2);
+  st.textContent = 'Position filled in.';
+  st.className = 'status ok';
+  render();
+}
+
+// ---------- output ----------
+function render(skipOut) {
+  const kind = $('kind').value;
+  document.querySelectorAll('.opt-tex').forEach(e => {
+    e.classList.toggle('hidden', !(kind === 'customStar' ? e.classList.contains('opt-star') : kind === 'customTexturedStar'));
+  });
+
+  const nm = buildName($('name').value);
+  $('namewarn').textContent = nm.warn;
+
+  const az = fmt(num('az'), 2), el = fmt(num('el'), 2), size = fmt(num('size', 5), 3);
+  const angle = fmt(num('angle'), 2), mult = $('multiply').checked ? 'true' : 'false';
+  const tol = fmt(num('tol', 1), 3);
+  const scaleRaw = parseInt($('scale').value, 10);
+  const scale = scaleRaw >= 1 ? `, ${scaleRaw}` : '';
+  const col = colorExpr();
+
+  let args;
+  if (kind === 'customStar') args = [az, el, size, angle, col, mult, nm.code, tol];
+  else if (kind === 'customTexturedStar') args = [az, el, size, angle, col, mult, ($('sprite').value.trim() || 'SPRITE_STAR'), nm.code, tol];
+  else args = [az, el, size, col, nm.code, tol];
+
+  const yaw = ((num('az') % 360) + 360) % 360 - 180;     // inverse of the F3 + C conversion
+  const pitch = Math.max(-90, Math.min(90, -num('el')));
+  $('tp').textContent = `/tp @s ~ ~ ~ ${fmt(yaw, 2)} ${fmt(pitch, 2)}`;
+
+  const cmt = ($('comment').value.trim() || $('name').value.trim());
+  if (!skipOut) {
+    $('out').value = `    s += ${kind}(dir, pixelPos, ${args.join(', ')}${scale});` + (cmt ? ` // ${cmt}` : '');
+    $('linestatus').textContent = '';
+  }
+}
+
+document.querySelectorAll('#starPane input, #starPane select').forEach(e => e.addEventListener('input', () => render()));
+$('f3').addEventListener('input', convertF3);
+async function copyText(text, btn, node) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { if (node.select) node.select(); else { const s = getSelection(), rg = document.createRange(); rg.selectNodeContents(node); s.removeAllRanges(); s.addRange(rg); } document.execCommand('copy'); }
+  btn.textContent = 'Copied'; setTimeout(() => btn.textContent = 'Copy', 1000);
+}
+$('copy').addEventListener('click', (e) => copyText($('out').value, e.target, $('out')));
+$('copytp').addEventListener('click', (e) => copyText($('tp').textContent, e.target, $('tp')));
+$('color').addEventListener('input', () => { exactColor = null; });
+
+// ---------- paste an existing s += line ----------
+const revPunct = {};
+for (const [code, name] of Object.entries(punct)) revPunct[name] = String.fromCharCode(+code);
+
+function splitArgs(s) {
+  const out = []; let d = 0, cur = '';
+  for (const ch of s) {
+    if (ch === '(') d++;
+    if (ch === ')') d--;
+    if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseName(expr) {
+  const e = expr.trim();
+  if (e === 'NAME_NONE') return '';
+  if (!/^txt2?\(/.test(e)) return null;
+  let text = '';
+  for (const tok of e.match(/_\w+/g) || []) {
+    const body = tok.slice(1);
+    if (revPunct[body] !== undefined) text += revPunct[body];
+    else if (body.length === 1) text += body;
+    else return null;
+  }
+  return text;
+}
+
+function parseColor(expr) {
+  const m = expr.replace(/\s+/g, '').match(/^vec3\(([^()]*)\)(?:\*([-+]?[\d.]+))?$/);
+  if (!m) return null;
+  let comps = m[1].split(',').map(Number);
+  if (comps.length === 1) comps = [comps[0], comps[0], comps[0]];
+  if (comps.length !== 3 || comps.some(c => !isFinite(c))) return null;
+  const mult = m[2] !== undefined ? Number(m[2]) : 1;
+  if (!isFinite(mult)) return null;
+  return { comps, mult };
+}
+
+function parseLine() {
+  const st = $('linestatus');
+  let text = $('out').value.trim();
+  if (!text) { st.textContent = ''; return; }
+  text = text.split('\n').find(l => /s\s*\+=/.test(l)) || text;
+  const fail = (msg) => { st.textContent = msg; st.className = 'status bad'; };
+
+  const m = text.trim().match(/^s\s*\+=\s*(customStar|customTexturedStar|customLabel)\s*\(([\s\S]*)\)\s*;\s*(?:\/\/\s*([\s\S]*))?$/);
+  if (!m) return fail('Could not read this as a line yet. It should look like s += customStar(...);');
+  const kind = m[1], args = splitArgs(m[2]);
+  if (args[0] !== 'dir' || args[1] !== 'pixelPos') return fail('Could not read that. The line should start with (dir, pixelPos, ...');
+  const a = args.slice(2);
+  const need = { customStar: 8, customTexturedStar: 9, customLabel: 6 }[kind];
+  if (a.length !== need && a.length !== need + 1) return fail(`Expected ${need} values (or ${need + 1} with a text size) but found ${a.length}.`);
+
+  const warns = [];
+  const numArg = (x, label) => { const v = Number(x); if (x === '' || !isFinite(v)) { warns.push(label); return null; } return v; };
+  const setNum = (id, x, label) => { const v = numArg(x, label); if (v !== null) $(id).value = fmt(v, 3); };
+
+  $('kind').value = kind;
+  setNum('az', a[0], 'compass direction');
+  setNum('el', a[1], 'height');
+  setNum('size', a[2], 'size');
+
+  let i = 3;
+  if (kind !== 'customLabel') { setNum('angle', a[i], 'rotation'); i++; }
+
+  const col = parseColor(a[i]); i++;
+  if (col) {
+    const k = Math.max(1, ...col.comps);
+    exactColor = { comps: col.comps, k };
+    const hex = col.comps.map(c => Math.round(Math.max(0, c / k) * 255).toString(16).padStart(2, '0')).join('');
+    $('color').value = '#' + hex;
+    $('bright').value = fmt(col.mult * k, 4);
+  } else warns.push('color');
+
+  if (kind !== 'customLabel') {
+    if (a[i] === 'true' || a[i] === 'false') $('multiply').checked = a[i] === 'true'; else warns.push('flat color');
+    i++;
+  }
+  if (kind === 'customTexturedStar') { $('sprite').value = a[i]; i++; }
+
+  const nm = parseName(a[i]); i++;
+  if (nm === null) warns.push('name'); else $('name').value = nm;
+
+  setNum('tol', a[i], 'how easily the name shows'); i++;
+
+  if (a[i] !== undefined) {
+    const sc = parseInt(a[i], 10);
+    if (isFinite(sc) && sc >= 1) $('scale').value = sc; else warns.push('text size');
+  } else $('scale').value = '';
+
+  const cmt = (m[3] || '').trim();
+  $('comment').value = (cmt === $('name').value.trim()) ? '' : cmt;
+
+  if (warns.length) {
+    st.textContent = `Loaded, but could not read: ${warns.join(', ')}. Those keep their old values (the maker only understands plain numbers and txt() names there).`;
+    st.className = 'status bad';
+  } else {
+    st.textContent = 'Fields updated from this line.';
+    st.className = 'status ok';
+  }
+  render(true);   // fill the other fields, but leave the text being typed alone
+}
+$('out').addEventListener('input', parseLine);
+
+// ---------- ? tooltips ----------
+const tip = $('tip');
+let openBtn = null;
+function closeTip() { tip.classList.add('hidden'); if (openBtn) openBtn.classList.remove('on'); openBtn = null; }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.q');
+  if (!b) { if (!tip.contains(e.target)) closeTip(); return; }
+  if (b === openBtn) { closeTip(); return; }
+  closeTip();
+  openBtn = b; b.classList.add('on');
+  tip.textContent = b.dataset.tip;
+  tip.classList.remove('hidden');
+  const r = b.getBoundingClientRect();
+  const left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, r.left + scrollX - 8));
+  tip.style.left = left + 'px';
+  tip.style.top = (r.bottom + scrollY + 6) + 'px';
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTip(); });
+render();
+</script>
+
+<script>
+// ================= Line maker =================
+(() => {
+  const stars = [];   // every star read from the file: { label, name, comment, az, el, azStr, elStr }
+
+  // ---- reading numbers and the file ----
+  function evalNum(src) {
+    const t = String(src).trim();
+    if (t === '') return null;
+    if (isFinite(Number(t))) return { v: Number(t), str: t };
+    // things like 67+elev67: unknown names count as 0
+    const cleaned = t.replace(/[A-Za-z_]\w*/g, '0');
+    if (!/^[0-9+\-*/().\s]*$/.test(cleaned)) return null;
+    try {
+      const v = Function('"use strict"; return (' + cleaned + ');')();
+      return isFinite(v) ? { v, str: fmt(v, 4) } : null;
+    } catch { return null; }
+  }
+  const nameIndex = { customStar: 6, customTexturedStar: 7, customLabel: 4 };
+
+  function parseGlsl(text) {
+    const out = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const ln = raw.trim();
+      if (!/^s\s*\+=/.test(ln)) continue;
+      const ci = ln.indexOf('//');
+      const code = (ci >= 0 ? ln.slice(0, ci) : ln).trim();
+      const cmt = ci >= 0 ? ln.slice(ci + 2).trim() : '';
+      const m = code.match(/^s\s*\+=\s*(customStar|customTexturedStar|customLabel)\s*\(([\s\S]*)\)\s*;?$/);
+      if (!m) continue;
+      const args = splitArgs(m[2]);
+      if (args[0] !== 'dir' || args[1] !== 'pixelPos') continue;
+      const a = args.slice(2);
+      const az = evalNum(a[0] || ''), el = evalNum(a[1] || '');
+      if (!az || !el) continue;
+      let name = a[nameIndex[m[1]]] !== undefined ? parseName(a[nameIndex[m[1]]]) : '';
+      if (name === null) name = '';
+      out.push({ name, comment: cmt, label: name || cmt, az: az.v, el: el.v, azStr: az.str, elStr: el.str });
+    }
+    return out;
+  }
+
+  $('glslfile').addEventListener('change', () => {
+    const f = $('glslfile').files[0], st = $('filestatus');
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const found = parseGlsl(String(r.result));
+      stars.length = 0; stars.push(...found);
+      if (found.length) { st.textContent = `Loaded ${found.length} stars from ${f.name}.`; st.className = 'status ok'; }
+      else { st.textContent = 'No star lines found. The file should contain lines like s += customStar(dir, pixelPos, ...);'; st.className = 'status bad'; }
+      refresh();
+    };
+    r.onerror = () => { st.textContent = 'Could not read that file.'; st.className = 'status bad'; };
+    r.readAsText(f);
+  });
+
+  // ---- the two point fields ----
+  const NUM = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
+  const pairRe = new RegExp('^\\(?\\s*(' + NUM + ')\\s*(?:,|\\s)\\s*(' + NUM + ')\\s*\\)?$');
+  const show = (s) => s.label || `(${s.azStr}, ${s.elStr})`;
+
+  function search(q) {
+    q = q.trim().toLowerCase();
+    const scored = [];
+    for (const s of stars) {
+      const n = s.label.toLowerCase(), c = s.comment.toLowerCase();
+      let sc;
+      if (!q) sc = 0;
+      else if (n.startsWith(q)) sc = 0;
+      else if (n.split(/\s+/).some(w => w.startsWith(q))) sc = 1;
+      else if (n.includes(q)) sc = 2;
+      else if (c.includes(q)) sc = 3;
+      else continue;
+      scored.push([sc, s]);
+    }
+    if (q) scored.sort((x, y) => x[0] - y[0]);   // stable: file order inside each group
+    return scored.map(x => x[1]);
+  }
+
+  function makePoint(id) {
+    const p = { inp: $(id), list: $(id + 'list'), st: $(id + 'st'), sel: null, items: [], act: -1 };
+    p.inp.addEventListener('input', () => { p.sel = null; openList(p); refresh(); });
+    p.inp.addEventListener('focus', () => openList(p));
+    p.inp.addEventListener('blur', () => closeList(p));
+    p.inp.addEventListener('keydown', (e) => {
+      const open = !p.list.classList.contains('hidden') && p.items.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!open) { openList(p); return; }
+        e.preventDefault();
+        p.act = (p.act + (e.key === 'ArrowDown' ? 1 : -1) + p.items.length) % p.items.length;
+        paint(p);
+      } else if (e.key === 'Enter' && open && p.act >= 0) { e.preventDefault(); choose(p, p.act); }
+      else if (e.key === 'Escape') closeList(p);
+    });
+    p.list.addEventListener('mousedown', (e) => {       // mousedown, so the field keeps focus until we have chosen
+      e.preventDefault();
+      const it = e.target.closest('.it');
+      if (it && it.dataset.i !== undefined) choose(p, +it.dataset.i);
+    });
+    return p;
+  }
+  function closeList(p) { p.list.classList.add('hidden'); }
+  function openList(p) {
+    const t = p.inp.value;
+    if (pairRe.test(t.trim())) { closeList(p); return; }      // typing a position: nothing to pick
+    p.items = search(t).slice(0, 150);
+    p.act = p.items.length && t.trim() ? 0 : -1;
+    p.list.innerHTML = '';
+    if (!p.items.length) {
+      const d = document.createElement('div');
+      d.className = 'it none';
+      d.textContent = stars.length ? 'No star matches. You can type a position like (120, 45).' : 'Load your custom.glsl to search stars, or type a position like (120, 45).';
+      p.list.appendChild(d);
+    }
+    p.items.forEach((s, i) => {
+      const d = document.createElement('div');
+      d.className = 'it'; d.dataset.i = i;
+      const a = document.createElement('span'); a.textContent = show(s);
+      const b = document.createElement('small'); b.textContent = `${s.azStr}, ${s.elStr}`;
+      d.append(a, b); p.list.appendChild(d);
+    });
+    p.list.classList.remove('hidden');
+    // above the field by default; below if there is no room up there
+    const need = Math.min(p.list.offsetHeight, 224) + 12;
+    p.list.classList.toggle('below', p.inp.getBoundingClientRect().top < need);
+    paint(p);
+  }
+  function paint(p) {
+    [...p.list.querySelectorAll('.it[data-i]')].forEach((d, i) => d.classList.toggle('act', i === p.act));
+    const a = p.list.querySelector('.it.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+  }
+  function choose(p, i) {
+    p.sel = p.items[i]; p.inp.value = show(p.sel);
+    closeList(p); refresh();
+  }
+
+  // what the field currently means: {kind:'star'|'pos'|'empty'|'bad', az, el, azStr, elStr, label, msg}
+  function resolve(p) {
+    const t = p.inp.value.trim();
+    if (!t) return { kind: 'empty', msg: '' };
+    if (p.sel && show(p.sel) === p.inp.value) return { kind: 'star', ...p.sel, msg: `Star: ${show(p.sel)} at (${p.sel.azStr}, ${p.sel.elStr})` };
+    const m = t.match(pairRe);
+    if (m) {
+      const az = Number(m[1]), el = Number(m[2]);
+      return { kind: 'pos', az, el, azStr: fmt(az, 4), elStr: fmt(el, 4), label: `(${fmt(az, 4)}, ${fmt(el, 4)})`, msg: 'Custom position.' };
+    }
+    const same = stars.filter(s => s.label && s.label.toLowerCase() === t.toLowerCase());
+    if (same.length === 1) return { kind: 'star', ...same[0], msg: `Star: ${show(same[0])} at (${same[0].azStr}, ${same[0].elStr})` };
+    if (same.length > 1) return { kind: 'bad', msg: 'Several stars have that name. Pick one from the list.' };
+    return { kind: 'bad', msg: stars.length ? 'No star with that name. Pick one from the list, or type a position like (120, 45).' : 'Load your custom.glsl to use star names, or type a position like (120, 45).' };
+  }
+
+  const from = makePoint('lfrom'), to = makePoint('lto');
+
+  // ---- color ----
+  let exact = null;   // set when a pasted line's color is loaded, so unchanged colors come back out the same
+  function colorExpr() {
+    let comps, mm;
+    if (exact) { comps = exact.comps; mm = num('lbright', 1) / exact.k; }
+    else {
+      const hex = $('lcolor').value;
+      comps = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+      mm = num('lbright', 1);
+    }
+    const grey = comps.every(c => Math.abs(c - comps[0]) < 1e-9);
+    if (grey) return `vec3(${fmt(comps[0] * mm, 4)})`;
+    const v = `vec3(${comps.map(c => fmt(c)).join(', ')})`;
+    return Math.abs(mm - 1) < 1e-9 ? v : `${v}*${fmt(mm, 4)}`;
+  }
+  $('lcolor').addEventListener('input', () => { exact = null; });
+
+  // ---- output ----
+  function autoNote(a, b) { return `${a.label || a.msg} - ${b.label || b.msg}`; }
+
+  function refresh(skipOut) {
+    const a = resolve(from), b = resolve(to);
+    for (const [p, r] of [[from, a], [to, b]]) {
+      p.st.textContent = r.msg;
+      p.st.className = 'status ' + (r.kind === 'bad' ? 'bad' : r.kind === 'empty' ? '' : 'ok');
+    }
+    if (skipOut) return;
+    const st = $('llinestatus');
+    if (a.kind === 'empty' || b.kind === 'empty' || a.kind === 'bad' || b.kind === 'bad') {
+      $('lout').value = '';
+      st.textContent = 'Fill in both points to get the line.'; st.className = 'status';
+      return;
+    }
+    const cmt = $('lcomment').value.trim() || autoNote(a, b);
+    $('lout').value = `    s += customLink(dir, pixelPos, ${a.azStr}, ${a.elStr}, ${b.azStr}, ${b.elStr}, ${fmt(num('lthick', 0.2), 3)}, ${colorExpr()});` + (cmt ? ` // ${cmt}` : '');
+    st.textContent = '';
+  }
+  ['lthick', 'lbright', 'lcolor', 'lcomment'].forEach(id => $(id).addEventListener('input', () => refresh()));
+
+  $('lcopy').addEventListener('click', (e) => copyText($('lout').value, e.target, $('lout')));
+
+  // ---- paste an existing customLink line ----
+  function setPointFromNumbers(p, azS, elS) {
+    const az = evalNum(azS), el = evalNum(elS);
+    if (!az || !el) return false;
+    const hit = stars.find(s => Math.abs(s.az - az.v) < 1e-6 && Math.abs(s.el - el.v) < 1e-6);
+    p.sel = hit || null;
+    p.inp.value = hit ? show(hit) : `(${az.str}, ${el.str})`;
+    return true;
+  }
+  function parseLinkLine() {
+    const st = $('llinestatus');
+    let text = $('lout').value.trim();
+    if (!text) { st.textContent = ''; return; }
+    text = text.split('\n').find(l => /s\s*\+=/.test(l)) || text;
+    const fail = (msg) => { st.textContent = msg; st.className = 'status bad'; };
+    const ci = text.indexOf('//');
+    const code = (ci >= 0 ? text.slice(0, ci) : text).trim();
+    const cmt = ci >= 0 ? text.slice(ci + 2).trim() : '';
+    const m = code.match(/^s\s*\+=\s*customLink\s*\(([\s\S]*)\)\s*;?$/);
+    if (!m) return fail('Could not read this as a line yet. It should look like s += customLink(dir, pixelPos, ...);');
+    const args = splitArgs(m[1]);
+    if (args[0] !== 'dir' || args[1] !== 'pixelPos') return fail('Could not read that. The line should start with (dir, pixelPos, ...');
+    const a = args.slice(2);
+    if (a.length !== 6) return fail(`Expected 6 values (two positions, thickness, color) but found ${a.length}.`);
+
+    const warns = [];
+    if (!setPointFromNumbers(from, a[0], a[1])) warns.push('first point');
+    if (!setPointFromNumbers(to, a[2], a[3])) warns.push('second point');
+    const th = Number(a[4]);
+    if (a[4] !== '' && isFinite(th)) $('lthick').value = fmt(th, 3); else warns.push('thickness');
+    const col = parseColor(a[5]);
+    if (col) {
+      const k = Math.max(1, ...col.comps);
+      exact = { comps: col.comps, k };
+      $('lcolor').value = '#' + col.comps.map(c => Math.round(Math.max(0, c / k) * 255).toString(16).padStart(2, '0')).join('');
+      $('lbright').value = fmt(col.mult * k, 4);
+    } else warns.push('color');
+
+    const ra = resolve(from), rb = resolve(to);
+    const auto = (ra.kind === 'star' || ra.kind === 'pos') && (rb.kind === 'star' || rb.kind === 'pos') ? autoNote(ra, rb) : '';
+    $('lcomment').value = cmt === auto ? '' : cmt;
+
+    if (warns.length) { st.textContent = `Loaded, but could not read: ${warns.join(', ')}. Those keep their old values (the maker only understands plain numbers and vec3() colors there).`; st.className = 'status bad'; }
+    else { st.textContent = 'Fields updated from this line.'; st.className = 'status ok'; }
+    refresh(true);   // fill the other fields, but leave the text being typed alone
+  }
+  $('lout').addEventListener('input', parseLinkLine);
+
+  refresh();
+})();
+</script>
+</body>
+</html>

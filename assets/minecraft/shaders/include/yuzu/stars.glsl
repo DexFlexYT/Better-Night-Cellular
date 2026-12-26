@@ -187,22 +187,29 @@ vec3 starLayer(vec3 dir, vec2 pixelPos, float cells, float chance, bool dust) {
     float maxPx = 0.4 / cells * ppr;                    // largest size that still fits the search
     vec3  stars = vec3(0.0);
 
+    float innerRadius = cells - 0.2;
+    float outerRadius = cells + 0.2;
+    float innerSq     = innerRadius * innerRadius;
+    float outerSq     = outerRadius * outerRadius;
+
     // only the 8 nearest cells can reach this pixel
     for (int i = 0; i < 8; i++) {
-        ivec3 c    = base + ivec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
-        vec3  look = cellRand(c, seed);                  // x = exists, y = size, z = roll
-        if (look.x >= chance) continue;
+        ivec3 c = base + ivec3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
 
+        // PERF: the point test comes first. It throws away most cells with ONE hash, where the old order always
+        // paid for two (the "exists" hash, then the point hash). The result is identical, only the order changed.
         // keep only points close to the sphere, then push them onto it
-        vec3 point = vec3(c) + cellRand(c, seed + 1);
+        vec3  point         = vec3(c) + cellRand(c, seed + 1);
         float pointLengthSq = dot(point, point);
-        float innerRadius = cells - 0.2;
-        float outerRadius = cells + 0.2;
-        if (pointLengthSq < innerRadius * innerRadius || pointLengthSq > outerRadius * outerRadius) continue;
+        if (pointLengthSq < innerSq || pointLengthSq > outerSq) continue;
 
         vec3 star = point * inversesqrt(pointLengthSq);
         vec3 delta = star * cells - p;
         if (dot(delta, delta) > 0.25) continue;
+
+        // only the few cells that can actually touch this pixel get here
+        vec3 look = cellRand(c, seed);                   // x = exists, y = size, z = roll
+        if (look.x >= chance) continue;
 
         vec2 sp = screenPos(star);
 
@@ -241,6 +248,8 @@ vec3 starLayer(vec3 dir, vec2 pixelPos, float cells, float chance, bool dust) {
 
 // each constellation is a small random tree of stars that wanders around its own patch of sky
 vec3 constellations(vec3 dir, vec2 pixelPos, float pixel) {
+    if (CONST_CHANCE <= 0.0) return vec3(0.0);           // PERF: disabled in config, so the whole function compiles away
+
     int  face;
     vec2 p     = cubeUV(dir, face) * CONST_CELLS;
     vec2 region = floor(p);
@@ -340,9 +349,21 @@ vec3  labelTint[LABEL_SLOTS];    // color * visibility
 float labelAmp[LABEL_SLOTS];
 float labelScaleQ[LABEL_SLOTS];
 
-// works out whether the label for `name`, beside the star at direction `sd`, can touch this pixel, and queues it
+// PERF: labels are split in two, like the star queues. queueLabel() is inlined once per named star in custom.glsl, so it only
+// does the cheap tests that are the same for every pixel (is this star on screen, big enough, near the crosshair?) and, for
+// the one or two stars that pass, stores them as a candidate. The expensive part (where the text sits, does THIS pixel
+// touch it?) lives once, in resolveLabels(), and runs on the few candidates only.
+const int LABEL_CANDIDATES = 12;   // most labels that can be visible at once (extras are dropped)
+
+int   candCount = 0;
+Name  candName[LABEL_CANDIDATES];
+vec4  candA[LABEL_CANDIDATES];     // xyz = star direction, w = visibility (0..1)
+vec4  candB[LABEL_CANDIDATES];     // rgb = color, a = star arm length on screen (px)
+float candScale[LABEL_CANDIDATES];
+
+// works out whether the label for `name`, beside the star at direction `sd`, is showing at all right now, and queues it
 void queueLabel(vec2 pixelPos, vec3 sd, float size, Name name, vec3 color, float tolerance, float scale) {
-    if (!STAR_LABELS || name.a.x == 0u || labelCount >= LABEL_SLOTS) return;
+    if (!STAR_LABELS || name.a.x == 0u || candCount >= LABEL_CANDIDATES) return;
 
     float tol = max(tolerance, 0.01);
 
@@ -361,27 +382,45 @@ void queueLabel(vec2 pixelPos, vec3 sd, float size, Name name, vec3 color, float
     float hover = 1.0 - smoothstep(reach, reach + sPx(LABEL_FADE_PX) * tol, off);
     if (hover <= 0.0) return;
 
-    float s        = pxW(scale);   // whole number of screen pixels per font texel, scaled with the window
-    vec2  halfSize = ScreenSize * 0.5;
-    vec2  origin   = screenPos(sd) + vec2(armPx + sPx(LABEL_GAP_PX), 0.5 * float(FONT_HEIGHT) * s);   // top-left of the text
-    origin = floor(origin + halfSize + 0.5) - halfSize;  // snap to whole pixels so the text never shimmers
+    candName[candCount]  = name;
+    candA[candCount]     = vec4(sd, hover * big);        // 0..1, how visible the label is
+    candB[candCount]     = vec4(color, armPx);
+    candScale[candCount] = scale;
+    candCount++;
+}
 
-    float vis = hover * big;                                   // 0..1, how visible the label is
-    float amp = mix(LABEL_SCATTER_AMP, LABEL_WOBBLE_AMP, smoothstep(0.0, 1.0, vis));   // scattered when faint, settled when fully visible
+// the per-pixel half: runs once per candidate label, and queues the ones whose text box this pixel is inside
+void resolveLabels(vec2 pixelPos) {
+    for (int k = 0; k < candCount; k++) {
+        if (labelCount >= LABEL_SLOTS) break;
 
-    vec2 p = vec2(pixelPos.x - origin.x, origin.y - pixelPos.y);   // screen pixels from the text's top-left
+        Name  name  = candName[k];
+        vec3  sd    = candA[k].xyz;
+        float vis   = candA[k].w;
+        vec3  color = candB[k].rgb;
+        float armPx = candB[k].a;
 
-    // nothing can be drawn outside the text's box, grown by the most a letter can drift
-    float m = ceil(amp * s);
-    float width = float(textLength(name) * 7) * s;       // generous: the widest glyph + gap is 7
-    if (p.y < -m || p.y >= float(FONT_HEIGHT) * s + m || p.x < -m || p.x > width + m) return;
+        float s        = pxW(candScale[k]);   // whole number of screen pixels per font texel, scaled with the window
+        vec2  halfSize = ScreenSize * 0.5;
+        vec2  origin   = screenPos(sd) + vec2(armPx + sPx(LABEL_GAP_PX), 0.5 * float(FONT_HEIGHT) * s);   // top-left of the text
+        origin = floor(origin + halfSize + 0.5) - halfSize;  // snap to whole pixels so the text never shimmers
 
-    labelName[labelCount] = name;
-    labelPos[labelCount]  = p;
-    labelTint[labelCount] = normalize(color) * vis;
-    labelAmp[labelCount]  = amp;
-    labelScaleQ[labelCount] = s;
-    labelCount++;
+        float amp = mix(LABEL_SCATTER_AMP, LABEL_WOBBLE_AMP, smoothstep(0.0, 1.0, vis));   // scattered when faint, settled when fully visible
+
+        vec2 p = vec2(pixelPos.x - origin.x, origin.y - pixelPos.y);   // screen pixels from the text's top-left
+
+        // nothing can be drawn outside the text's box, grown by the most a letter can drift
+        float m = ceil(amp * s);
+        float width = float(textLength(name) * 7) * s;       // generous: the widest glyph + gap is 7
+        if (p.y < -m || p.y >= float(FONT_HEIGHT) * s + m || p.x < -m || p.x > width + m) continue;
+
+        labelName[labelCount]   = name;
+        labelPos[labelCount]    = p;
+        labelTint[labelCount]   = normalize(color) * vis;
+        labelAmp[labelCount]    = amp;
+        labelScaleQ[labelCount] = s;
+        labelCount++;
+    }
 }
 
 vec3 drawLabels() {
@@ -393,52 +432,44 @@ vec3 drawLabels() {
 }
 
 
-// ---------- custom stars ----------
-// Hand-placed stars: add one line per star to custom.glsl.
-//   s += customStar(dir, pixelPos, azimuth, elevation, size, angle, color, multiply, name);
-//     azimuth    degrees around the horizon. 0 = east (+X), 90 = south (+Z), 180 = west, 270 = north
-//     elevation  degrees above the horizon (90 = straight up, negative = below the horizon)
-//     size       arm length in radians, same scale as STAR_SIZE_MIN/MAX (0.0005 = tiny, 0.005 = big)
-//     angle      degrees the star is turned. A star looks the same every 90 degrees, so only 0..90 matters
-//     color      RGB, like vec3(1.0, 0.4, 0.3). Values above 1.0 glow brighter. starColor(0.5) gives a palette color
-//     multiply   false = the usual look (white core that takes on the color as it fades)
-//                true  = plain multiply: the whole star is just color * brightness
-//     name       the label text, like txt(_V,_e,_g,_a) (up to 16 characters; up to 32 with txt2), or NAME_NONE for no label
-//     tolerance  how loose the label's show-up requirements are. 1.0 = the LABEL_* defaults, 2.0 = twice as forgiving, 0.5 = twice as strict
-const float CUSTOM_STAR_ART = 0.5;   // pixel coarseness of custom stars, like the random per-star value: 0 = chunkiest, 1 = finest
 
-vec3 customStar(vec3 dir, vec2 pixelPos, float azimuth, float elevation, float size, float angle, vec3 color, bool multiply, Name name, float tolerance, float scale) {
-    float az = radians(azimuth-90);
-    float el = radians(elevation);
-    vec3  sd = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
+// ---------- custom star / link queues ----------
+// PERF: the same trick the labels already use. Every customStar / customTexturedStar / customLink line in custom.glsl
+// is inlined into this shader, and they used to carry a full copy of the sprite / line drawing code each (hundreds
+// of copies, which is a huge shader). Now each line only does the cheap "is this pixel anywhere near me?" test and,
+// if so, queues itself. The actual drawing code exists ONCE, in drawQueuedStars() / drawQueuedLinks() below.
+// Nothing about how the stars look changes, and custom.glsl needs no edits.
+const int STAR_SLOTS = 8;    // most custom stars that can overlap one pixel (extras are dropped)
+const int LINK_SLOTS = 8;    // most custom links that can overlap one pixel (extras are dropped)
 
-    queueLabel(pixelPos, sd, size, name, color, tolerance, scale);
+int   starQueued = 0;
+vec4  starQA[STAR_SLOTS];    // xyz = direction, w = size
+vec4  starQB[STAR_SLOTS];    // x = angle, y = multiply (0/1), zw = sprite UV (z < 0 = plain star)
+vec3  starQC[STAR_SLOTS];    // color
 
-    // cheap reject (also keeps a star behind the camera from showing up mirrored on screen)
-    if (dot(dir, sd) < cos(min(size/1000 * 2.0 + 0.006, 1.5))) return vec3(0.0);
+int   linkQueued = 0;
+vec4  linkQA[LINK_SLOTS];    // xyz = end A, w = thickness
+vec3  linkQB[LINK_SLOTS];    // end B
+vec3  linkQC[LINK_SLOTS];    // color
 
-    float armPx = size/1000 * pixelsPerRadian();
-    return starSpriteTint(pixelPos, screenPos(sd), armPx, armPx + sPx(STAR_MIN_PX), angle / 90.0, color, CUSTOM_STAR_ART, multiply);
+void queueStar(vec3 sd, float size, float angle, vec3 color, bool multiply, vec2 sprite) {
+    if (starQueued >= STAR_SLOTS) return;
+    starQA[starQueued] = vec4(sd, size);
+    starQB[starQueued] = vec4(angle, multiply ? 1.0 : 0.0, sprite);
+    starQC[starQueued] = color;
+    starQueued++;
 }
 
-// ---------- textured custom stars ----------
-// Like customStar, but the shape comes from one of the sprites in star_sprites.png (baked into star_sprites.glsl).
-//   s += customTexturedStar(dir, pixelPos, azimuth, elevation, size, angle, color, multiply, sprite, name);
-//     sprite     a SPRITE_* constant from star_sprites.glsl, e.g. SPRITE_STAR or SPRITE_3 (top-left UV of the tile in the sheet)
-//     size       half the sprite's width in radians, so the sprite is 2x this wide (same scale as customStar's arm length)
-//     the sprite's alpha is the star's brightness. color and multiply work like customStar
-//     tolerance  how loose the label's show-up requirements are. 1.0 = the LABEL_* defaults, 2.0 = twice as forgiving, 0.5 = twice as strict
+void queueLink(vec3 a, vec3 b, float thickness, vec3 color) {
+    if (linkQueued >= LINK_SLOTS) return;
+    linkQA[linkQueued] = vec4(a, thickness);
+    linkQB[linkQueued] = b;
+    linkQC[linkQueued] = color;
+    linkQueued++;
+}
 
-vec3 customTexturedStar(vec3 dir, vec2 pixelPos, float azimuth, float elevation, float size, float angle, vec3 color, bool multiply, vec2 sprite, Name name, float tolerance, float scale) {
-    float az = radians(azimuth-90);
-    float el = radians(elevation);
-    vec3  sd = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
-
-    queueLabel(pixelPos, sd, size, name, color, tolerance, scale);
-
-    // cheap reject (also keeps a star behind the camera from showing up mirrored on screen)
-    if (dot(dir, sd) < cos(min(size/1000 * 2.0 + 0.006, 1.5))) return vec3(0.0);
-
+// the shape of one textured custom star (the body customTexturedStar used to carry)
+vec3 texturedStarDraw(vec2 pixelPos, vec3 sd, float size, float angle, vec3 color, bool multiply, vec2 sprite) {
     float n       = float(SPRITE_TILE);
     float rawCell = size/1000 * pixelsPerRadian() * 2.0 / n;       // screen pixels per sprite texel, unclamped
     float minCell = max(sPx(TEXTURED_STAR_MIN_CELL), 0.5);         // under half a screen pixel, 2x2 sampling would skip texels
@@ -468,6 +499,76 @@ vec3 customTexturedStar(vec3 dir, vec2 pixelPos, float azimuth, float elevation,
     if (taps > 1) alpha = posterize(alpha);
 
     return shadeTint(color, alpha * fade, multiply);
+}
+
+const float CUSTOM_STAR_ART = 0.5;   // pixel coarseness of custom stars, like the random per-star value: 0 = chunkiest, 1 = finest
+
+vec3 drawQueuedStars(vec2 pixelPos) {
+    vec3 s = vec3(0.0);
+    for (int k = 0; k < starQueued; k++) {
+        vec3  sd       = starQA[k].xyz;
+        float size     = starQA[k].w;
+        float angle    = starQB[k].x;
+        bool  multiply = starQB[k].y > 0.5;
+        vec2  sprite   = starQB[k].zw;
+        vec3  color    = starQC[k];
+
+        if (sprite.x < 0.0) {
+            float armPx = size/1000 * pixelsPerRadian();
+            s += starSpriteTint(pixelPos, screenPos(sd), armPx, armPx + sPx(STAR_MIN_PX), angle / 90.0, color, CUSTOM_STAR_ART, multiply);
+        } else {
+            s += texturedStarDraw(pixelPos, sd, size, angle, color, multiply, sprite);
+        }
+    }
+    return s;
+}
+
+// ---------- custom stars ----------
+// Hand-placed stars: add one line per star to custom.glsl.
+//   s += customStar(dir, pixelPos, azimuth, elevation, size, angle, color, multiply, name);
+//     azimuth    degrees around the horizon. 0 = east (+X), 90 = south (+Z), 180 = west, 270 = north
+//     elevation  degrees above the horizon (90 = straight up, negative = below the horizon)
+//     size       arm length in radians, same scale as STAR_SIZE_MIN/MAX (0.0005 = tiny, 0.005 = big)
+//     angle      degrees the star is turned. A star looks the same every 90 degrees, so only 0..90 matters
+//     color      RGB, like vec3(1.0, 0.4, 0.3). Values above 1.0 glow brighter. starColor(0.5) gives a palette color
+//     multiply   false = the usual look (white core that takes on the color as it fades)
+//                true  = plain multiply: the whole star is just color * brightness
+//     name       the label text, like txt(_V,_e,_g,_a) (up to 16 characters; up to 32 with txt2), or NAME_NONE for no label
+//     tolerance  how loose the label's show-up requirements are. 1.0 = the LABEL_* defaults, 2.0 = twice as forgiving, 0.5 = twice as strict
+vec3 customStar(vec3 dir, vec2 pixelPos, float azimuth, float elevation, float size, float angle, vec3 color, bool multiply, Name name, float tolerance, float scale) {
+    float az = radians(azimuth-90);
+    float el = radians(elevation);
+    vec3  sd = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
+
+    queueLabel(pixelPos, sd, size, name, color, tolerance, scale);
+
+    // cheap reject (also keeps a star behind the camera from showing up mirrored on screen)
+    if (dot(dir, sd) < cos(min(size/1000 * 2.0 + 0.006, 1.5))) return vec3(0.0);
+
+    queueStar(sd, size, angle, color, multiply, vec2(-1.0));   // drawn later, from one place
+    return vec3(0.0);
+}
+
+// ---------- textured custom stars ----------
+// Like customStar, but the shape comes from one of the sprites in star_sprites.png (baked into star_sprites.glsl).
+//   s += customTexturedStar(dir, pixelPos, azimuth, elevation, size, angle, color, multiply, sprite, name);
+//     sprite     a SPRITE_* constant from star_sprites.glsl, e.g. SPRITE_STAR or SPRITE_3 (top-left UV of the tile in the sheet)
+//     size       half the sprite's width in radians, so the sprite is 2x this wide (same scale as customStar's arm length)
+//     the sprite's alpha is the star's brightness. color and multiply work like customStar
+//     tolerance  how loose the label's show-up requirements are. 1.0 = the LABEL_* defaults, 2.0 = twice as forgiving, 0.5 = twice as strict
+
+vec3 customTexturedStar(vec3 dir, vec2 pixelPos, float azimuth, float elevation, float size, float angle, vec3 color, bool multiply, vec2 sprite, Name name, float tolerance, float scale) {
+    float az = radians(azimuth-90);
+    float el = radians(elevation);
+    vec3  sd = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
+
+    queueLabel(pixelPos, sd, size, name, color, tolerance, scale);
+
+    // cheap reject (also keeps a star behind the camera from showing up mirrored on screen)
+    if (dot(dir, sd) < cos(min(size/1000 * 2.0 + 0.006, 1.5))) return vec3(0.0);
+
+    queueStar(sd, size, angle, color, multiply, sprite);       // drawn later, from one place (texturedStarDraw)
+    return vec3(0.0);
 }
 
 // ---------- custom labels (a name floating in the sky, with no star) ----------
@@ -518,24 +619,12 @@ vec2 projectView(vec3 v) {
     return clip.xy / clip.w * ScreenSize * 0.5;
 }
 
-vec3 customLink(vec3 dir, vec2 pixelPos, float az1, float el1, float az2, float el2, float thickness, vec3 color) {
-    vec3  a  = skyDir(az1-90, el1);
-    vec3  b  = skyDir(az2-90, el2);
-    float ab = dot(a, b);
-    if (ab > 0.99999 || ab < -0.99) return vec3(0.0);    // same point, or too long to be a single line
-
+// the drawing half of a link, run once per queued link (see drawQueuedLinks)
+vec3 linkDraw(vec2 pixelPos, vec3 a, vec3 b, float thickness, vec3 color) {
     float ppr     = pixelsPerRadian();
     float widthPx = thickness/1000 * ppr;
     float fade    = min(widthPx / sPx(LINK_MIN_PX), 1.0);
     widthPx       = max(widthPx, sPx(LINK_MIN_PX));
-
-    // cheap reject: this pixel has to be near the arc between a and b
-    float margin  = (widthPx * 0.5 + 2.0) / ppr;
-    vec3  n       = normalize(cross(a, b));
-    if (abs(dot(dir, n)) > margin) return vec3(0.0);
-    float sinHalf = sqrt(0.5 - 0.5 * ab);
-    float cosHalf = sqrt(0.5 + 0.5 * ab);
-    if (dot(dir, normalize(a + b)) < cosHalf * cos(margin) - sinHalf * sin(margin)) return vec3(0.0);
 
     // to view space (the same transform screenPos uses), then cut off whatever is behind the camera
     const float NEAR = 20.0;
@@ -565,13 +654,46 @@ vec3 customLink(vec3 dir, vec2 pixelPos, float az1, float el1, float az2, float 
     return color * line * gap * fade;
 }
 
+vec3 drawQueuedLinks(vec2 pixelPos) {
+    vec3 s = vec3(0.0);
+    for (int k = 0; k < linkQueued; k++) {
+        s += linkDraw(pixelPos, linkQA[k].xyz, linkQB[k], linkQA[k].w, linkQC[k]);
+    }
+    return s;
+}
+
+// only the cheap "could this pixel be on the line?" tests run here, once per link line in custom.glsl
+vec3 customLink(vec3 dir, vec2 pixelPos, float az1, float el1, float az2, float el2, float thickness, vec3 color) {
+    vec3  a  = skyDir(az1-90, el1);
+    vec3  b  = skyDir(az2-90, el2);
+    float ab = dot(a, b);
+    if (ab > 0.99999 || ab < -0.99) return vec3(0.0);    // same point, or too long to be a single line
+
+    float ppr     = pixelsPerRadian();
+    float widthPx = max(thickness/1000 * ppr, sPx(LINK_MIN_PX));
+
+    // cheap reject: this pixel has to be near the arc between a and b
+    float margin  = (widthPx * 0.5 + 2.0) / ppr;
+    vec3  n       = normalize(cross(a, b));
+    if (abs(dot(dir, n)) > margin) return vec3(0.0);
+    float sinHalf = sqrt(0.5 - 0.5 * ab);
+    float cosHalf = sqrt(0.5 + 0.5 * ab);
+    if (dot(dir, normalize(a + b)) < cosHalf * cos(margin) - sinHalf * sin(margin)) return vec3(0.0);
+
+    queueLink(a, b, thickness, color);                   // drawn later, from one place (linkDraw)
+    return vec3(0.0);
+}
+
 // ---------- your stars ----------
 // The list of hand-placed stars lives in custom.glsl, so it can be edited without touching this file.
 #include <better_night:custom.glsl>
 
 vec3 customStars(vec3 dir, vec2 pixelPos) {
     vec3 s = CUSTOM_STARS ? customStarList(dir, pixelPos) : vec3(0.0);
-    s += drawLabels();   // after every star has queued its label
+    s += drawQueuedStars(pixelPos);   // after every line above has queued itself
+    s += drawQueuedLinks(pixelPos);
+    resolveLabels(pixelPos);
+    s += drawLabels();
     return s;
 }
 

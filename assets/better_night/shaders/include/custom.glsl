@@ -120,10 +120,8 @@ vec3 customStarList(vec3 dir, vec2 pixelPos) {
     s += customStar(dir, pixelPos, 230.47, 35.08, 3, 14, vec3(0.522, 1, 0.537), false, txt(_K,_o,_i,_s,_h,_i), 1.5); // Koishi
     s += customStar(dir, pixelPos, 231.67, 35.05, 3, -14, vec3(1, 0.522, 0.714), false, txt(_S,_a,_t,_o,_r,_i), 1.5); // Satori
     s += customTexturedStar(dir, pixelPos, 48.5, 48.5, 2, 30, vec3(0.1 , 0.0 , 0.0), true, SPRITE_HEART, NAME_NONE, 1.0);
+    s += customTexturedStar(dir, pixelPos, 328.99, 6.58, 2, 5, vec3(0.1 , 0.0 , 0.0), true, SPRITE_HEART, NAME_NONE, 1.0);
     s += customTexturedStar(dir, pixelPos, 12.5, 87.5, 0.1 , 0, vec3(0.106 , 0.055 , 0.286)*.6, true, SPRITE_EYE, NAME_NONE, 1.0);
-    float elev67 = cos(GameTime*5000)/20;
-    s += customStar(dir, pixelPos, 67, 67+elev67, 6, 0, vec3(0.676 , 0.767 , 0.000), false, txt(_6), 1.0); // 67 67 67 67 67
-    s += customStar(dir, pixelPos, 69, 67-elev67, 7, 0, vec3(0.676 , 0.000 , 0.767), false, txt(_7), 1.0); // 67 67 67 67 67
     s += customStar(dir, pixelPos, 201.9, 32.5, 3.5, 14, vec3(0.60, 0.74, 1.00) * 1.0, false, txt(_J,_a,_b,_b,_a,_h), 1.5); // Jabbah
     s += customStar(dir, pixelPos, 203.5, 31.6, 5.0, 12, vec3(0.60, 0.74, 1.00) * 1.2, false, txt(_G,_r,_a,_f,_f,_i,_a,_s), 1.5); // Graffias
     s += customStar(dir, pixelPos, 202.8, 30.9, 3.5, 31, vec3(0.60, 0.74, 1.00) * 1.0, false, txt(_O,_m,_e,_g,_a,_sp,_S,_c,_o,_r,_p,_i,_i), 1.5); // Omega Scorpii
@@ -169,10 +167,10 @@ vec3 customStarList(vec3 dir, vec2 pixelPos) {
     s += customStar(dir, pixelPos, 119.69, 21.2, 4, 21, vec3(0.035, 0.839, 0.02)*2, false, txt(_R,_o,_r,_o,_n,_o,_a,_sp,_Z,_o,_r,_o), 1); // Roronoa Zoro
     s += customStar(dir, pixelPos, 186.17, 6.03, 3.5, 76, vec3(0.698, 1, 1)*1.5, false, txt(_C,_e,_l,_e,_s,_t,_e), 1); // Celeste
 
-    s +=     customStar(dir, pixelPos, 70.48, 19.89, 7, 0, vec3(1, 0, 0.1)*3, false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_A), 1.5); // Super Vaerix A
-    s +=     customStar(dir, pixelPos, 73.48, 17.01, 6, 0, vec3(1, 1, 1), false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_B), 1.75); // Super Vaerix B
-    s +=     customStar(dir, pixelPos, 67.48, 17.01, 6, 0, vec3(0.1, 1, 0)*2, false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_C), 1.75); // Super Vaerix C
-    s += 0.5*customStar(dir, pixelPos, 70.48, 14.13, 6, 0, vec3(1, 1, 1), false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_D), 1.75); // Super Vaerix D
+    s +=     customStar(dir, pixelPos, 70.48, 19.89, 7, 0, vec3(1.0, 0.0, 0.1)*3, false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_A), 1.50); // Super Vaerix A
+    s +=     customStar(dir, pixelPos, 73.48, 17.01, 6, 0, vec3(1.0, 1.0, 1.0)  , false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_B), 1.75); // Super Vaerix B
+    s +=     customStar(dir, pixelPos, 67.48, 17.01, 6, 0, vec3(0.1, 1.0, 0.0)*2, false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_C), 1.75); // Super Vaerix C
+    s += 0.5*customStar(dir, pixelPos, 70.48, 14.13, 6, 0, vec3(1.0, 1.0, 1.0)  , false, txt(_S,_u,_p,_e,_r,_sp,_V,_a,_e,_r,_i,_x,_sp,_D), 1.75); // Super Vaerix D
 
     s += customStar(dir, pixelPos, 333.99, 29.69, 9, 30, vec3(0, 0.443, 0.553), false, txt(_E,_c,_h,_o), 1.5); // Echo
 
@@ -186,9 +184,75 @@ vec3 customStarList(vec3 dir, vec2 pixelPos) {
     s += customStar(dir, pixelPos, 223.45, 21.47, 7, -62, vec3(0.812, 0.137, 0.094)*2, false, txt(_V,_e,_s,_p,_e,_r), 1); // Vesper
     s += customStar(dir, pixelPos, 218.5, 21.62, 4, 74, vec3(1, 0.733, 0)*3, false, txt(_A,_s,_t,_r,_e,_a), 1.5); // Astrea
     s += customStar(dir, pixelPos, 329.43, 6.58, 3, 0, vec3(0.651, 1, 0)*2, false, txt(_T,_h,_e,_sp,_S,_c,_a,_r,_f), 1.5); // The Scarf
+    s += customStar(dir, pixelPos, 328.54, 6.58, 3, 21, vec3(0.733, 0.239, 1)*2, false, txt(_K,_y,_l,_o,_w,_o,_o), 1.5); // Kylowoo
+    s += customStar(dir, pixelPos, 195.98, 15.45, 5, 2, vec3(0.165, 0.392, 0.914)*1.5, false, txt(_W,_a,_r,_r,_i,_o,_r), 2); // Warrior
+    s += customStar(dir, pixelPos, 8.8, 21.53, 6, 63, vec3(0.624, 0.102, 1)*2, false, txt(_G,_y,_x,_l), 1.5); // Gyxl
+    s += customStar(dir, pixelPos, 26.44, 13.25, 13, 21, vec3(0.392, 0.431, 1), false, txt(_C,_i,_t,_u,_n), 0.75); // Citun
+    s += customStar(dir, pixelPos, 94.31, 13.91, 5, 21, vec3(1, 0.38, 0.596), false, txt(_J,_K,_dash,_1), 1.25); // JK-1
+    s += customStar(dir, pixelPos, 310.76, 13.21, 3, 37, vec3(0.133, 0.502, 0.627), false, txt(_E,_s,_t,_e,_l,_a), 1.5); // Estela
+    s += customStar(dir, pixelPos, 333.06+binaryOrbit1.x, 17.14+binaryOrbit1.y, 3, 37, vec3(0.647, 0.11, 0.188)*3, false, txt(_C,_a,_r,_m,_e,_s,_i), 1.5); // Carmesi
+    s += customStar(dir, pixelPos, 333.06+binaryOrbit2.x, 17.14+binaryOrbit2.y, 3, 37, vec3(0.937, 0.749, 0.016)*2, false, txt(_O,_r,_o), 1.5); // Oro
+    s += customStar(dir, pixelPos, 324.25, 39.32, 4, 68, vec3(1, 0, 1)*1.5, false, txt(_P,_P,_1,_dash,_E,_S,_dash,_R,_star), 2.0); // PP1-ES-R*
+    s += customStar(dir, pixelPos, 302.5, 36.52425, 3, 2, vec3(0.502, 0.808, 1)*5, false, txt(_P,_e,_p,_p,_e,_r,_w,_i,_n,_t,_e,_r), 2.0); // Pepperwinter
+    s += 0.25*customStar(dir, pixelPos, 302.5, 36.52425, 8, 2, vec3(0.502, 0.808, 1), true, NAME_NONE, 0); // Pepperwinter
+    // Amphoreus
 
+    vec2 AnaxagorasPos = vec2(323.92, 44.67);
+    vec2 CastoricePos = vec2(327.0, 45.18);
+    vec2 CyrenePos = vec2(325.8, 46.06);
+    vec2 DanHengPos = vec2(320.62, 46.39);
+    vec2 CipherPos = vec2(328.9, 48.05);
+    vec2 AglaeaPos = vec2(320.94, 45.15);
+    vec2 EvernightPos = vec2(322.16, 44.27);
+    vec2 HysilensPos = vec2(321.5, 47.47);
+    vec2 CerydraPos = vec2(323.09, 47.98);
+    vec2 HyacinePos = vec2(330.64, 47.23);
+    vec2 MydeimosPos = vec2(328.76, 44.57);
+    vec2 PhainonPos = vec2(324.42, 47.39);
+    vec2 TribbiePos = vec2(327.34, 47.45);
+    vec2 TrailblazerPos = vec2(330.47, 45.75);
 
+    vec3 CipherColor = mix(vec3(0.000, 0.000, 1.000),vec3(0.459 , 0.820 , 1.000),abs(fract(GameTime*300)*2-1));
+    float HyacinePhase = fract(GameTime*150)*7.0;
+    float HyacineBlend = fract(HyacinePhase);
+    vec3 HyacineColor = HyacinePhase < 1.0 ? mix(vec3(1.000, 0.000, 0.000), vec3(1.000, 0.500, 0.000), HyacineBlend) :
+                        HyacinePhase < 2.0 ? mix(vec3(1.000, 0.500, 0.000), vec3(1.000, 1.000, 0.000), HyacineBlend) :
+                        HyacinePhase < 3.0 ? mix(vec3(1.000, 1.000, 0.000), vec3(0.000, 1.000, 0.000), HyacineBlend) :
+                        HyacinePhase < 4.0 ? mix(vec3(0.000, 1.000, 0.000), vec3(0.000, 0.000, 1.000), HyacineBlend) :
+                        HyacinePhase < 5.0 ? mix(vec3(0.000, 0.000, 1.000), vec3(0.290, 0.000, 0.510), HyacineBlend) :
+                        HyacinePhase < 6.0 ? mix(vec3(0.290, 0.000, 0.510), vec3(0.560, 0.000, 1.000), HyacineBlend) :
+                                             mix(vec3(0.560, 0.000, 1.000), vec3(1.000, 0.000, 0.000), HyacineBlend);
 
+    s += customStar(dir, pixelPos, AnaxagorasPos.x, AnaxagorasPos.y  , 3, 0, vec3(0.180, 1.000, 0.235)  , false, txt(_A,_n,_a,_x,_a,_g,_o,_r,_a,_s)   , 2.5, 2); // Anaxagoras
+    s += customStar(dir, pixelPos, CastoricePos.x, CastoricePos.y    , 3, 0, vec3(0.733, 0.239, 1.000)  , false, txt(_C,_a,_s,_t,_o,_r,_i,_c,_e)      , 2.5, 2); // Castorice
+    s += customStar(dir, pixelPos, CyrenePos.x, CyrenePos.y          , 3, 0, vec3(1.000, 0.478, 0.686)  , false, txt(_C,_y,_r,_e,_n,_e)               , 2.5, 2); // Cyrene
+    s += customStar(dir, pixelPos, DanHengPos.x, DanHengPos.y        , 3, 0, vec3(0.000, 0.541, 0.090)*2, false, txt(_D,_a,_n,_sp,_H,_e,_n,_g)        , 2.5, 2); // Dan Heng
+    s += customStar(dir, pixelPos, CipherPos.x, CipherPos.y          , 3, 0, CipherColor                , false, txt(_C,_i,_p,_h,_e,_r)               , 2.5, 2); // Cipher
+    s += customStar(dir, pixelPos, AglaeaPos.x, AglaeaPos.y          , 3, 0, vec3(1.000, 0.725, 0.000)  , false, txt(_A,_g,_l,_a,_e,_a)               , 2.5, 2); // Aglaea
+    s += customStar(dir, pixelPos, EvernightPos.x, EvernightPos.y    , 3, 0, vec3(1.000, 0.000, 0.051)  , false, txt(_E,_v,_e,_r,_n,_i,_g,_h,_t)      , 2.5, 2); // Evernight
+    s += customStar(dir, pixelPos, HysilensPos.x, HysilensPos.y      , 3, 0, vec3(0.071, 0.388, 0.631)  , false, txt(_H,_y,_s,_i,_l,_e,_n,_s)         , 2.5, 2); // Hysilens
+    s += customStar(dir, pixelPos, CerydraPos.x, CerydraPos.y        , 3, 0, vec3(0.478, 0.827, 1.000)  , false, txt(_C,_e,_r,_y,_d,_r,_a)            , 2.5, 2); // Cerydra
+    s += customStar(dir, pixelPos, HyacinePos.x, HyacinePos.y        , 3, 0, HyacineColor*1.5           , false, txt(_H,_y,_a,_c,_i,_n,_e)            , 2.5, 2); // Hyacine
+    s += customStar(dir, pixelPos, MydeimosPos.x, MydeimosPos.y      , 3, 0, vec3(0.722, 0.000, 0.000)  , false, txt(_M,_y,_d,_e,_i,_m,_o,_s)         , 2.5, 2); // Mydeimos
+    s += customStar(dir, pixelPos, PhainonPos.x, PhainonPos.y        , 3, 0, vec3(0.867, 0.467, 0.012)  , false, txt(_P,_h,_a,_i,_n,_o,_n)            , 2.5, 2); // Phainon
+    s += customStar(dir, pixelPos, TribbiePos.x, TribbiePos.y        , 3, 0, vec3(0.600, 0.098, 0.020)  , false, txt(_T,_r,_i,_b,_b,_i,_e)            , 2.5, 2); // Tribbie
+    s += customStar(dir, pixelPos, TrailblazerPos.x, TrailblazerPos.y, 3, 0, vec3(1.000, 0.835, 0.000)  , false, txt(_T,_r,_a,_i,_l,_b,_l,_a,_z,_e,_r), 2.5, 2); // Trailblazer
+
+    s += customLink(dir, pixelPos, CyrenePos.x, CyrenePos.y, AnaxagorasPos.x, AnaxagorasPos.y,        0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, AnaxagorasPos.x, AnaxagorasPos.y, EvernightPos.x, EvernightPos.y,  0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, EvernightPos.x, EvernightPos.y, AglaeaPos.x, AglaeaPos.y,          0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, AglaeaPos.x, AglaeaPos.y, DanHengPos.x, DanHengPos.y,              0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, DanHengPos.x, DanHengPos.y, HysilensPos.x, HysilensPos.y,          0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, HysilensPos.x, HysilensPos.y, CerydraPos.x, CerydraPos.y,          0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, CerydraPos.x, CerydraPos.y, PhainonPos.x, PhainonPos.y,            0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, PhainonPos.x, PhainonPos.y, CyrenePos.x, CyrenePos.y,              0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, CyrenePos.x, CyrenePos.y, CastoricePos.x, CastoricePos.y,          0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, CastoricePos.x, CastoricePos.y, MydeimosPos.x, MydeimosPos.y,      0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, MydeimosPos.x, MydeimosPos.y, TrailblazerPos.x, TrailblazerPos.y,  0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, TrailblazerPos.x, TrailblazerPos.y, HyacinePos.x, HyacinePos.y,    0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, HyacinePos.x, HyacinePos.y, CipherPos.x, CipherPos.y,              0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, CipherPos.x, CipherPos.y, TribbiePos.x, TribbiePos.y,              0.3, vec3(0.2));
+    s += customLink(dir, pixelPos, TribbiePos.x, TribbiePos.y, CyrenePos.x, CyrenePos.y,              0.3, vec3(0.2));
 
     // ===== LINKS: (azimuth1, elevation1, azimuth2, elevation2, thickness, color) =====
     s += customLink(dir, pixelPos, 49, 49, 48, 48, 0.1, vec3(1.0));
@@ -233,7 +297,6 @@ vec3 customStarList(vec3 dir, vec2 pixelPos) {
     s += customLink(dir, pixelPos, 223.9, 65.2, 269.6, 54.7, 0.2, vec3(0.2)); // Aldebaran - Alcyone
     s += customLink(dir, pixelPos, 335.4, 68.4, 314.1, 62.9, 0.2, vec3(0.2)); // Mirfak - Algol
     s += customLink(dir, pixelPos, 95.0, 35.1, 77.1, 29.1, 0.2, vec3(0.2)); // Regulus - Denebola
-    s += customLink(dir, pixelPos, 67, 67+elev67, 69, 67-elev67, 0.1, vec3(0.666 , 0.777 , 0.000)); // 67 67 67 67 67
     s += customLink(dir, pixelPos, 201.9, 32.5, 203.5, 31.6, 0.2, vec3(0.2)); // Jabbah - Graffias
     s += customLink(dir, pixelPos, 203.5, 31.6, 203.6, 28.6, 0.2, vec3(0.2)); // Graffias - Dschubba
     s += customLink(dir, pixelPos, 203.6, 28.6, 202.6, 25.2, 0.2, vec3(0.2)); // Dschubba - Pi Scorpii
@@ -251,6 +314,9 @@ vec3 customStarList(vec3 dir, vec2 pixelPos) {
     s += customLink(dir, pixelPos, 177.5, 15.9, 179.2, 17.9, 0.2, vec3(0.2)); // Girtab - Shaula
     s += customLink(dir, pixelPos, 179.2, 17.9, 179.8, 17.7, 0.2, vec3(0.2)); // Shaula - Lesath
     s += customLink(dir, pixelPos, -57, 76, 313.6, 75.2, 0.15, vec3(0.15)); // Rlarfly - Capella
+    s += customLink(dir, pixelPos, 329.43, 6.58, 328.54, 6.58, 0.2, vec3(0.2)); // The Scarf - Kylowoo
+    s += customLink(dir, pixelPos, 333.06+binaryOrbit1.x, 17.14+binaryOrbit1.y, 333.06+binaryOrbit2.x, 17.14+binaryOrbit2.y, 0.2, vec3(0.2)); // Carmesi  - Oro
+
 
     s += customLink(dir, pixelPos, 106.53+binaryOrbit1.x, 49.51+binaryOrbit1.y, 106.53+binaryOrbit2.x, 49.51+binaryOrbit2.y, 0.2, vec3(1, 0.914, 0.678)*0.2); // Tatoo I - Tatoo II
 

@@ -1,13 +1,9 @@
-after 1.7
+after 1.8
 
-added Super Constellation
-added Echo
-added Lost Spaceship
-added Aethera
-added Vesper and Astrea
-added The Scarf
-resized Sirius
-improved config docs
-reorganized custom.glsl
-added cloud configs
-added updated docs in star_maker.html
+added Warrior
+removed 67
+added Gyxl
+added Citun
+added JK-1
+added Kylowoo
+connected Kylowoo and The Scarf
